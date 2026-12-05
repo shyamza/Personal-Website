@@ -41,17 +41,41 @@ function label(c,w,h,txt,sub){c.font=Math.max(10,w*.029)+'px system-ui';c.fillSt
 function photon(c,x,y,X,Y,col,phase){let dx=X-x,dy=Y-y,len=Math.hypot(dx,dy)||1;c.strokeStyle=col;c.lineWidth=1.35;c.beginPath();for(let i=0;i<=42;i++){let q=i/42,a=2*Math.sin(q*35+phase);let xx=x+dx*q-dy/len*a,yy=y+dy*q+dx/len*a;i?c.lineTo(xx,yy):c.moveTo(xx,yy)}c.stroke()}
 function excited(c,w,h,t){
 const bgKey=w+'x'+h;if(!excited.cache||excited.cache.key!==bgKey){const cv=document.createElement('canvas');cv.width=Math.ceil(w*2);cv.height=Math.ceil(h*2);const g=cv.getContext('2d');g.scale(2,2);sky(g,w,h);const rng=rnd(827);g.save();g.beginPath();g.rect(w*.47,0,w*.53,h);g.clip();for(let i=0;i<90;i++){let X=w*(.50+.5*rng()),Y=h*(.49+.27*Math.sin(X/w*7)+(rng()-.5)*.25),R=h*(.035+.18*rng());glow(g,X,Y,R,'rgba(180,113,65,.13)');glow(g,X,Y,R*.67,'rgba(220,158,92,.07)')}for(let i=0;i<38;i++){let X=w*(.50+.48*rng()),Y=h*(.50+(rng()-.5)*.5),R=h*(.025+.07*rng());glow(g,X,Y,R,'rgba(97,149,171,.12)')}g.restore();excited.cache={key:bgKey,cv};}
-c.drawImage(excited.cache.cv,0,0,w,h);let p=t%12,X=w*.38,joinX=w*.51,joinY=h*.52,top=h*.30,bot=h*.70;
+c.drawImage(excited.cache.cv,0,0,w,h);
+const p=t%13,X=w*.30,top=h*.31,bot=h*.71,dx=w*.405,dy=h*.665,entryX=w*.50,coll=2.2,decay=4.0;
 const text=(txt,x,y,color='#e4e8f5',size=.024)=>{c.font=Math.max(9,w*size)+'px system-ui';c.fillStyle=color;c.fillText(txt,x,y)};
-text('Annihilation',w*.035,h*.12,'#bfd5ff');text('χ + χ̄ → e⁺ + e⁻',w*.035,h*.18,'#a4b6d8',.022);
-text('Inelastic excitation',w*.035,h*.53,'#dfc7ff');text('χχ → χχ* → χχe⁺e⁻',w*.035,h*.59,'#c2aedc',.022);
-text('Interstellar gas',w*.60,h*.12,'#f4cf9a');line(c,w*.47,h*.07,w*.47,h*.92,'rgba(170,182,224,.25)');
-let q=Math.min(1,p/2.2);
-for(let [i,Y] of [top,bot].entries()){let col=i?'#ba94f8':'#8caeff';if(p<2.2){for(let k of [-1,1]){let xx=X-w*.12*(1-q),yy=Y+k*h*.10*(1-q);line(c,xx-w*.075,yy+k*h*.04,xx,yy,col,1.3);orb(c,xx,yy,3,col,i?'#e7caff':'#e0e9ff')}}else if(i&&p<4.0){let f=(p-2.2)/1.8;orb(c,X+w*.05*f,Y,3.8,col,'#e5d0ff');ring(c,X+w*.05*f,Y,7+Math.sin(t*7)*2,'rgba(208,169,255,.65)')}else {let a=Math.min(1,(p-(i?4:2.2))/2.5),sx=X+(i?w*.05:0);for(let k of [-1,1]){let ex=sx+(joinX-sx)*a,ey=Y+(joinY-Y)*a+k*h*.035*Math.sin(Math.PI*a);line(c,sx,Y,ex,ey,k===1?'#ffae73':'#80c9f4',1.2);orb(c,ex,ey,2.5,k===1?'#ffae73':'#80c9f4',k===1?'#ffe2b7':'#c7edff')}}}
-let a=Math.max(0,Math.min(1,(p-4.7)/4.0));function path(q,k){return [joinX+w*.35*q,joinY+h*(.095*Math.sin(q*19+k*1.4)+.13*k*q)*q]}
-if(p>4.7){for(let k of [-1,1]){c.strokeStyle=k===1?'#ffc486':'#87d8ff';c.lineWidth=1.6;c.beginPath();for(let j=0;j<=90;j++){let z=a*j/90,[xx,yy]=path(z,k);j?c.lineTo(xx,yy):c.moveTo(xx,yy)}c.stroke();let [xx,yy]=path(a,k);orb(c,xx,yy,2.6,k===1?'#ffb169':'#76c8ff',k===1?'#ffe5b5':'#d8f4ff');for(let j=1;j<=4;j++){let z=j*.16;if(a>z){let [u,v]=path(z,k);glow(c,u,v,h*.052,'rgba(255,192,103,.25)',.65+.2*Math.sin(t*5+j))}}}}
-if(p>8.7){let f=(p-8.7)/3.3,[u,v]=path(1,1);glow(c,u,v,h*.12,'#ffe4a0',Math.exp(-f*2));for(let k of [-1,1])photon(c,u,v,u+k*w*.11*f,v+k*h*.19*f,'#ffe49a',t*7);text('511 keV γ',w*.72,h*.91,'#ffe1a7',.023)}
-text(p<4.7?'Two production channels':p<8.7?'Propagation and ionisation':'Positron annihilation',w*.51,h*.97,'#f1d6b0',.022);
+const unit=z=>Math.max(0,Math.min(1,z)),mix=(a,b,q)=>a+(b-a)*q,purple='#ba94f8',purpleCore='#e5d0ff';
+text('Annihilation',w*.035,h*.10,'#bfd5ff');text('χ + χ̄ → e⁺ + e⁻',w*.035,h*.165,'#a4b6d8',.022);
+text('Inelastic excitation',w*.035,h*.47,'#dfc7ff');text('χχ → χχ* → χχe⁺e⁻',w*.035,h*.535,'#c2aedc',.022);
+text('Interstellar gas',w*.60,h*.10,'#f4cf9a');line(c,w*.47,h*.055,w*.47,h*.92,'rgba(170,182,224,.25)');
+function track(x,y,xx,yy,start,duration,col,core,r=3,hold=0,name=''){
+ if(p<start||p>start+duration+hold)return;
+ let u=unit((p-start)/duration),a=mix(x,xx,u),b=mix(y,yy,u),tail=Math.max(0,u-.28);
+ line(c,mix(x,xx,tail),mix(y,yy,tail),a,b,col,1.35);orb(c,a,b,r,col,core);
+ if(name)text(name,a+w*.008,b-h*.035,core,.020);
+}
+if(p<coll){let q=unit(p/coll);for(let [i,Y] of [top,bot].entries()){let col=i?purple:'#8caeff';for(let k of [-1,1]){let xx=X-w*.17*(1-q),yy=Y+k*h*.115*(1-q);line(c,xx-w*.055,yy+k*h*.035,xx,yy,col,1.3);orb(c,xx,yy,3,col,i?purpleCore:'#e0e9ff')}}}
+if(p>=coll&&p<coll+.6){glow(c,X,top,h*.085,'#c4dbff',Math.exp(-(p-coll)*5));glow(c,X,bot,h*.08,purple,Math.exp(-(p-coll)*5));}
+if(p>=coll&&p<decay){let f=unit((p-coll)/(decay-coll)),a=mix(X,dx,f),b=mix(bot,dy,f);line(c,X,bot,a,b,'rgba(186,148,248,.55)',1.4);orb(c,a,b,3.8,purple,purpleCore);ring(c,a,b,7+Math.sin(t*7)*2,'rgba(208,169,255,.65)');text('χ*',a+w*.008,b-h*.035,purpleCore,.020);}
+track(X,bot,w*.445,h*.94,coll,2.25,purple,purpleCore,3,0,'χ');
+if(p>=decay&&p<decay+.7)glow(c,dx,dy,h*.075,'#dbc6ff',Math.exp(-(p-decay)*4));
+track(dx,dy,w*.54,h*.83,decay,2.45,purple,purpleCore,3,0,'χ');
+function pair(sx,sy,y0,start){
+ const transit=2.0, travel=3.35, arrived=start+transit,end=arrived+travel;
+ if(p<start)return;
+ function path(z,k){return [entryX+w*.35*z,y0+h*(.045*k+.043*Math.sin(z*19+k*1.4)*z+.065*k*z)]}
+ for(let k of [-1,1]){
+  const color=k===1?'#ffb169':'#76c8ff',core=k===1?'#ffe5b5':'#d8f4ff', [ax,ay]=path(0,k);
+  if(p<arrived){let u=unit((p-start)/transit),xx=mix(sx,ax,u),yy=mix(sy,ay,u);line(c,sx,sy,xx,yy,color,1.2);orb(c,xx,yy,2.6,color,core);continue}
+  if(p<end){let a=unit((p-arrived)/travel);c.strokeStyle=color;c.lineWidth=1.35;c.beginPath();for(let j=0;j<=75;j++){let z=a*j/75,[xx,yy]=path(z,k);j?c.lineTo(xx,yy):c.moveTo(xx,yy)}c.stroke();let [xx,yy]=path(a,k);orb(c,xx,yy,2.6,color,core);for(let j=1;j<=4;j++){let z=j*.18;if(a>z){let [u,v]=path(z,k);glow(c,u,v,h*.035,'rgba(255,192,103,.25)',.65+.2*Math.sin(t*5+j))}}}
+ }
+ let [u,v]=path(1,1);
+ if(p>=arrived&&p<end){glow(c,u,v,h*.055,'rgba(180,113,65,.25)');orb(c,u,v,1.9,'#76c8ff','#d8f4ff');}
+ if(p>=end&&p<end+2.05){let f=unit((p-end)/2.05);glow(c,u,v,h*.085,'#ffe4a0',Math.exp(-f*3));for(let k of [-1,1])photon(c,u,v,u+k*w*.105*f,v+k*h*.105*f,'#ffe49a',t*7);text('511 keV γ',w*.73,y0+h*.205,'#ffe1a7',.021);}
+}
+pair(X,top,h*.245,coll);
+pair(dx,dy,h*.60,decay);
+text(p<decay?'Two production channels':p<decay+2?'Three-body de-excitation':p<8?'Propagation and ionisation':'Positron annihilation',w*.51,h*.975,'#f1d6b0',.022);
 }
 function solar(c,w,h,t){sky(c,w,h);let x=w*.25,y=h*.53,r=h*.12,E=w*.87,ey=h*.62,X=w*.52,Y=h*.40;glow(c,x,y,h*.60,'rgba(255,153,68,.10)');glow(c,x,y,r*2.4,'rgba(255,174,65,.5)');let g=c.createRadialGradient(x-r*.27,y-r*.3,r*.07,x,y,r);g.addColorStop(0,'#fff0b1');g.addColorStop(.65,'#ffbf5d');g.addColorStop(1,'#ba4a24');dot(c,x,y,r,g);for(let [a,b,d] of cloud.slice(0,90)){let ang=a*TAU,rr=r+((b+t*.09)%1)*h*.55;let xx=x+rr*Math.cos(ang),yy=y+rr*Math.sin(ang);line(c,xx,yy,xx+Math.cos(ang)*4,yy+Math.sin(ang)*4,'rgba(255,202,110,.28)')}orb(c,E,ey,h*.025,'#457db9','#92c4e5');let p=t%8;let q=Math.min(1,p/3.6);let ex=w*.73-(w*.73-X)*q, eY=h*.13+(Y-h*.13)*q;if(p<3.6){let sx=x+r*.9,sy=y-r*.35,px=sx+(X-sx)*q,py=sy+(Y-sy)*q,back=Math.max(0,q-.25);line(c,w*.73,h*.13,ex,eY,'rgba(154,181,252,.62)',1.4);orb(c,ex,eY,2.5,'#80aeff','#cfddff');photon(c,sx+(X-sx)*back,sy+(Y-sy)*back,px,py,'rgba(255,205,110,.9)',t*5);glow(c,px,py,7,'#ffca6e',.65);}if(p>=3.6){let z=Math.min(1,(p-3.6)/2.6);glow(c,X,Y,15,'#ffdc9b',Math.exp(-(p-3.6)));photon(c,X,Y,X+(E-X)*z,Y+(ey-Y)*z,'#ffe59b',t*10);line(c,X,Y,X-w*.09*z,Y+h*.17*z,'rgba(140,185,250,.55)');if(p>6.2){let a=Math.min(1,(p-6.2)/1.8);for(let j=0;j<6;j++)ring(c,x,y,r*(1.3+j*.48),`rgba(255,189,90,${a*.12*(1-j/8)})`,1)}}label(c,w,h,p<3.6?'Galactic e⁺ / e⁻ meet sunlight':p<6.2?'Inverse Compton scattering':'An extended solar γ-ray halo',p<3.6?'Injected by dark matter decay':p<6.2?'Energy transferred to a solar photon':'Seen by an observer near Earth');c.font=Math.max(9,w*.023)+'px system-ui';c.fillStyle='#c1d2eb';c.fillText('Earth',E-w*.033,ey+h*.08)}
 function collapse(c,w,h,t){
