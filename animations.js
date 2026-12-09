@@ -10,7 +10,7 @@ let galaxyRenderer=null;
 function gal(target,w,h,time,value){
 if(!galaxyRenderer)galaxyRenderer=(()=>{
 const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540;const ctx=canvas.getContext('2d'),W=960,H=540,TAU=Math.PI*2;
-const X=326,Y=275,R=274,q=.56;
+let X=326,Y=275,R=274,narrow=false;const q=.56;
 const G=4.30091e-6,rs=18,r0=8.2,nfw=u=>Math.log1p(u)-u/(1+u),haloNorm=155*155*r0/nfw(r0/rs);
 function parts(r){return [G*5.5e10*r*r/Math.pow(r*r+3.3*3.3,1.5)+G*9e9*r/Math.pow(r+.65,2)+G*4e6/r,haloNorm*nfw(r/rs)/r]}
 function circular(r,f){const [b,d]=parts(r);return Math.sqrt(b+f*d)}
@@ -28,27 +28,37 @@ const point=(r,a)=>[X+R*r*Math.cos(a),Y+R*r*q*Math.sin(a)];
 let t=0,f=.75,previousTime=0;
 function tick(dt){t+=dt;for(const s of disk)s.p=(s.p+dt*speedScale*(8.2/(20*s.r))*Math.sqrt(s.mass+f*s.halo)/220)%TAU;for(const s of traces){s.a=(s.a+dt*omega(s.r,f))%TAU;if(t-s.lastSample>=.026){s.history.push({a:s.a,t});s.lastSample=t}while(s.history.length&&s.history[0].t<t-.72)s.history.shift()}}
 function path(c,points,col,lw=1){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.strokeStyle=col;c.lineWidth=lw;c.stroke()}
-function chart(){const left=679,right=925,top=169,bottom=388,px=r=>left+(right-left)*r/20,py=v=>bottom-(bottom-top)*v/260;
-ctx.fillStyle='rgba(8,13,28,.65)';ctx.beginPath();ctx.roundRect(645,105,302,342,8);ctx.fill();
-ctx.fillStyle='#e9eaf4';ctx.font='21px system-ui';ctx.fillText('Rotation curve',660,137);
-ctx.fillStyle='#aebcdb';ctx.font='17px system-ui';ctx.fillText('Orbital speed',660,159);
-path(ctx,[[left,top],[left,bottom],[right,bottom]],'rgba(163,180,218,.42)');
-for(const v of [100,200])path(ctx,[[left,py(v)],[right,py(v)]],'rgba(142,165,215,.09)');
-ctx.fillStyle='#aebcdb';ctx.font='16px system-ui';ctx.textAlign='right';ctx.fillText('Radius',right,bottom+22);ctx.textAlign='left';
+function chart(){
+const left=narrow?82:675,right=narrow?604:930,top=narrow?458:163,bottom=narrow?634:385,px=r=>left+(right-left)*r/20,py=v=>bottom-(bottom-top)*v/260;
+const x=narrow?32:640,y=narrow?388:94,width=narrow?596:312,height=narrow?334:374;
+ctx.fillStyle='rgba(8,13,28,.65)';ctx.beginPath();ctx.roundRect(x,y,width,height,8);ctx.fill();
+ctx.fillStyle='#e9eaf4';ctx.font='28px system-ui';ctx.fillText('Rotation curve',x+14,y+31);
+ctx.fillStyle='#bfcbe1';ctx.font='24px system-ui';ctx.fillText('Orbital speed',x+14,y+60);
+path(ctx,[[left,top],[left,bottom],[right,bottom]],'rgba(163,180,218,.58)',1.6);
+for(const v of [100,200])path(ctx,[[left,py(v)],[right,py(v)]],'rgba(142,165,215,.12)');
+ctx.fillStyle='#bfcbe1';ctx.font='24px system-ui';ctx.textAlign='right';ctx.fillText('Radius',right,bottom+27);ctx.textAlign='left';
 const samples=Array.from({length:120},(_,i)=>.15+19.85*i/119);
-ctx.setLineDash([6,5]);path(ctx,samples.map(r=>[px(r),py(circular(r,0))]),'rgba(161,168,187,.75)',2);ctx.setLineDash([]);path(ctx,samples.map(r=>[px(r),py(circular(r,f))]),'#e9d8ac',2.8);
-for(const s of traces){dot(ctx,px(s.r),py(circular(s.r,f)),4.2,s.col)}
-path(ctx,[[660,430],[682,430]],'#e9d8ac',2.8);ctx.fillStyle='#e5d4a8';ctx.font='15px system-ui';ctx.fillText('Selected halo',689,435);ctx.setLineDash([5,4]);path(ctx,[[817,430],[839,430]],'rgba(161,168,187,.75)',2);ctx.setLineDash([]);ctx.fillStyle='#aebcdb';ctx.fillText('No halo',846,435);
+ctx.setLineDash([7,6]);path(ctx,samples.map(r=>[px(r),py(circular(r,0))]),'rgba(161,168,187,.78)',2.5);ctx.setLineDash([]);path(ctx,samples.map(r=>[px(r),py(circular(r,f))]),'#e9d8ac',3.5);
+for(const s of traces)dot(ctx,px(s.r),py(circular(s.r,f)),5,s.col);
+const lx=x+16,ly=narrow?692:431;
+path(ctx,[[lx,ly],[lx+25,ly]],'#e9d8ac',3);ctx.fillStyle='#e5d4a8';ctx.font='22px system-ui';ctx.fillText('Selected',lx+33,ly+7);
+const rx=narrow?x+300:x+176;ctx.setLineDash([6,4]);path(ctx,[[rx,ly],[rx+25,ly]],'rgba(161,168,187,.78)',2.5);ctx.setLineDash([]);ctx.fillStyle='#bfcbe1';ctx.fillText('No halo',rx+32,ly+7);
 }
-function draw(){ctx.drawImage(bg,0,0);if(f>.001)glow(ctx,X,Y,R*1.15,'rgba(83,107,204,.26)',f);glow(ctx,X,Y,R*.29,'rgba(255,208,150,.72)');const pattern=t*.12;
+function layout(w,h){
+const next=h>w;
+if(next===narrow)return;
+narrow=next;canvas.width=narrow?640:960;canvas.height=narrow?740:540;
+X=narrow?320:326;Y=narrow?206:275;R=narrow?287:274;
+}
+function draw(){ctx.drawImage(bg,0,0,canvas.width,canvas.height);if(f>.001)glow(ctx,X,Y,R*1.15,'rgba(83,107,204,.26)',f);glow(ctx,X,Y,R*.29,'rgba(255,208,150,.72)');const pattern=t*.12;
 // The density-wave pattern is not the stellar material; its speed does not depend on the halo slider.
 for(let arm=0;arm<4;arm++){const pts=[];for(let j=0;j<=100;j++){let r=.09+.88*j/100,a=arm*TAU/4+3.7*Math.log(r+.11)+pattern;pts.push(point(r,a))}path(ctx,pts,'rgba(100,139,215,.075)',24);path(ctx,pts,'rgba(160,192,248,.085)',9)}
 for(const s of disk){const [x,y]=point(s.r,s.p),phase=4*(s.p-3.7*Math.log(s.r+.11)-pattern),arm=Math.pow(.5+.5*Math.cos(phase),3),alpha=.10+.31*s.s+.28*arm;ctx.fillStyle=s.b>.93?`rgba(255,225,187,${Math.min(.94,alpha+.14)})`:`rgba(150,181,244,${Math.min(.85,alpha)})`;const size=.65+s.b*1.25;ctx.fillRect(x,y,size,size)}
 glow(ctx,X,Y,12,'#fff0cb');
 for(const s of traces){const r=s.r/20;ctx.beginPath();ctx.ellipse(X,Y,R*r,R*r*q,0,0,TAU);ctx.strokeStyle=s.col+'25';ctx.lineWidth=1;ctx.stroke();let lastPoint=null;for(const h of s.history){const p=point(r,h.a),alpha=Math.max(0,1-(t-h.t)/.72);if(lastPoint){ctx.globalAlpha=.1+.8*alpha;path(ctx,[lastPoint,p],s.col,1.2+2.4*alpha);ctx.globalAlpha=1}lastPoint=p}const [x,y]=point(r,s.a);glow(ctx,x,y,15,s.col,.55);dot(ctx,x,y,3.9,s.col);dot(ctx,x,y,1.7,'#fff9ed')}
-ctx.fillStyle='#e8e9f5';ctx.font='25px system-ui';ctx.fillText('Stellar orbits',32,43);
+ctx.fillStyle='#e8e9f5';ctx.font='29px system-ui';ctx.fillText('Stellar orbits',narrow?22:32,42);
 chart()}
-return (target,w,h,time,value)=>{const nextF=Math.max(0,Math.min(1,value));if(nextF!==f){f=nextF;for(const s of traces){s.history=[];s.lastSample=-1}}const dt=Math.max(0,Math.min(.05,time-previousTime));previousTime=time;if(dt>0)tick(dt);draw();target.drawImage(canvas,0,0,w,h)};
+return (target,w,h,time,value)=>{layout(w,h);const nextF=Math.max(0,Math.min(1,value));if(nextF!==f){f=nextF;for(const s of traces){s.history=[];s.lastSample=-1}}const dt=Math.max(0,Math.min(.05,time-previousTime));previousTime=time;if(dt>0)tick(dt);draw();target.drawImage(canvas,0,0,w,h)};
 })();
 galaxyRenderer(target,w,h,time,value);
 }
