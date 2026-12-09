@@ -257,7 +257,9 @@ const bg=document.createElement('canvas');bg.width=W;bg.height=H;const b=bg.getC
 const streams=[{angle:-2.95,R:405,bend:.50,phase:.8},{angle:-.58,R:382,bend:.38,phase:2.7},{angle:1.42,R:350,bend:.76,phase:4.1},{angle:2.15,R:275,bend:.22,phase:1.4}];
 function project(r,a,z=0){let u=r*Math.cos(a),v=r*.70*Math.sin(a)+z,tilt=-.13;return [X+u*Math.cos(tilt)-v*Math.sin(tilt),Y+u*Math.sin(tilt)+v*Math.cos(tilt)]}
 function angle(s,u,t){return s.angle+s.bend*u+1.35*Math.pow(u,6)+.13*Math.sin(u*5.1+s.phase)*(1-u)+.025*Math.sin(t*.33+s.phase)}
-function flow(s,u,t,offset=0){let r=28+s.R*Math.pow(1-u,1.1),a=angle(s,u,t)+offset*(.26+.74*(1-u));return project(r,a,Math.sin(u*8+s.phase)*23*(1-u)+offset*42*(1-u))}
+function massGrowth(t){return smooth(2.4,20.2,t)}
+function discRadius(r,g){return r+g*(23-.11*(r-22))}
+function flow(s,u,t,offset=0){let r=28+s.R*Math.pow(1-u,1.1)+22*massGrowth(t)*Math.pow(u,3),a=angle(s,u,t)+offset*(.26+.74*(1-u));return project(r,a,Math.sin(u*8+s.phase)*23*(1-u)+offset*42*(1-u))}
 const gas=Array.from({length:1150},()=>({s:Math.floor(rnd()*streams.length),u:rnd(),o:(rnd()-.5)*1.25,size:.35+1.65*rnd()**2,speed:.05+.065*rnd(),light:rnd()}));
 // A schematic host potential gives differential circulation, not Keplerian orbits
 // about the seed at all galactic radii. Every newly formed star has nonzero motion.
@@ -276,14 +278,14 @@ for(const g of gas){let u=(g.u+t*g.speed)%1,fade=smooth(0,.12,u)*(1-smooth(.9,1,
 // Condensation and star birth happen in the extended gas, not inside the accretion disc.
 for(const p of pockets){let f=smooth(p.birth-2,p.birth+1,t);if(f<=0)continue;let [x,y]=orbit(p.r,p.a,p.z,omega(p.r),t,p.a);glow(c,x,y,48,'rgba(128,153,230,.22)',f);glow(c,x+12,y-4,22,'rgba(192,148,205,.16)',f)}
 for(const s of newborn){let f=smooth(s.birth,s.birth+.9,t);if(f<=0)continue;let [x,y]=orbit(s.r,s.a,s.z,s.omega,t,s.phase),a=f*(.90+.10*Math.sin(t*.9+s.phase)),color=s.warm?'255,213,157':'198,223,255';if(s.sz>1.5)glow(c,x,y,s.sz*5,`rgba(${color},.35)`,a);dot(c,x,y,s.sz*(.8+.2*f),`rgba(${color},${a})`)}
-// The massive seed is visible throughout; the small hot disc brightens during accretion.
-let bh=15+3*disc;glow(c,X,Y,112,'rgba(255,139,63,.23)',.12+.88*disc);glow(c,X,Y,58,'rgba(255,188,111,.34)',.24+.76*disc);
-for(let i=0;i<29;i++){let r=23+i*2.65,a=(.04+.23*Math.exp(-i/9))*(.16+.84*disc);ell(c,X,Y,r,r*.39,-.13,`rgba(255,${Math.round(200-i*2.4)},${Math.round(128-i*1.5)},${a})`,1.6)}
-for(const d of diskDust){let a=d.a+t*(.9+17/d.r),u=d.r*Math.cos(a),v=.39*d.r*Math.sin(a)+d.z,x=X+u*Math.cos(-.13)-v*Math.sin(-.13),y=Y+u*Math.sin(-.13)+v*Math.cos(-.13);dot(c,x,y,d.sz,`rgba(255,${Math.round(180+40*(1-d.r/100))},105,${disc*.48})`)}
+// The horizon grows from 15 to 30 visual units during sustained accretion; the inner disc expands with it.
+let growth=massGrowth(t),bh=15*(1+growth);glow(c,X,Y,112+18*growth,'rgba(255,139,63,.23)',.12+.88*disc);glow(c,X,Y,58+15*growth,'rgba(255,188,111,.34)',.24+.76*disc);
+for(let i=0;i<29;i++){let r=discRadius(23+i*2.65,growth),a=(.04+.23*Math.exp(-i/9))*(.16+.84*disc);ell(c,X,Y,r,r*.39,-.13,`rgba(255,${Math.round(200-i*2.4)},${Math.round(128-i*1.5)},${a})`,1.6)}
+for(const d of diskDust){let r=discRadius(d.r,growth),a=d.a+t*(.9+17/d.r),u=r*Math.cos(a),v=.39*r*Math.sin(a)+d.z,x=X+u*Math.cos(-.13)-v*Math.sin(-.13),y=Y+u*Math.sin(-.13)+v*Math.cos(-.13);dot(c,x,y,d.sz,`rgba(255,${Math.round(180+40*(1-d.r/100))},105,${disc*.48})`)}
 ell(c,X,Y,bh*1.2,bh*1.16,0,'rgba(255,188,100,.68)',2.8);dot(c,X,Y,bh,'#02030a');ell(c,X,Y,bh*1.07,bh*1.07,0,'rgba(255,221,158,.92)',1.5);
 // A foreground portion of the disc crosses just below the silhouette.
 for(let i=0;i<6;i++){let r=bh*1.55+i*3;ell(c,X,Y,r,r*.42,-.13,`rgba(255,201,130,${(.19-i*.022)*disc})`,1.8,.12,Math.PI-.12)}
-let title=t<2.2?'A massive primordial seed':t<7.4?'Gas inflow and accretion':t<14.5?'The first stellar populations':'An emerging host galaxy';let sub=t<2.2?'A black hole formed before the first stars':t<7.4?'Gas loses angular momentum and feeds the central disc':t<14.5?'Stars form in dense clouds and join the circulation':'A young, irregular stellar system surrounds the nucleus';
+let title=t<2.2?'A massive primordial seed':t<7.4?'Gas inflow and accretion':t<14.5?'The first stellar populations':'An emerging host galaxy';let sub=t<2.2?'A black hole formed before the first stars':t<7.4?'Accreting gas increases the mass of the black hole':t<14.5?'Stars form in dense clouds and join the circulation':'A young, irregular stellar system surrounds the nucleus';
 c.fillStyle='#e8e9f5';c.font='27px system-ui';c.fillText(title,30,43);c.fillStyle='#aebcdb';c.font='18px system-ui';c.fillText(sub,30,72);
 }
 
