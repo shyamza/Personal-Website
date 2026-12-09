@@ -6,62 +6,51 @@ const random=rnd(112), stars=Array.from({length:1300},()=>[random(),random(),ran
 const disk=Array.from({length:4200},()=>{let r=.045+.94*Math.pow(random(),.9);return [r,(Math.floor(random()*4)*TAU/4+3.7*Math.log(r+.11)+(random()-.5)*(.45+r*.35)),random(),random()]});
 function glow(ctx,x,y,r,color,alpha=1){ctx.save();ctx.globalAlpha=alpha;let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);ctx.restore()}
 function sky(ctx,w,h){ctx.fillStyle='#080b18';ctx.fillRect(0,0,w,h);for(let [x,y,b,s] of stars){ctx.fillStyle=`rgba(${b>.82?'255,219,177':'183,210,255'},${.13+s*.7})`;ctx.beginPath();ctx.arc(x*w,y*h,.25+b*b*.85,0,TAU);ctx.fill()}}
-function gal(ctx,w,h,t,v){
- sky(ctx,w,h);
- const x=w*.5,y=h*.51,R=Math.min(w*.43,h*.71),q=.56,f=Math.max(0,Math.min(1,v));
- // Illustrative Milky Way-like rotation curve, with distances in kpc,
- // masses in solar masses and circular speeds in km/s.
- // Fixed Miyamoto-Nagai disc (midplane), Hernquist bulge, central BH;
- // adjustable spherical NFW halo. Contributions add in v_c squared.
- const G=4.30091e-6,rs=18,r0=8.2;
- const nfw=u=>Math.log1p(u)-u/(1+u);
- const haloNorm=155*155*r0/nfw(r0/rs);
- const circular=(r,frac)=>{
-   const disc=G*5.5e10*r*r/Math.pow(r*r+3.3*3.3,1.5);
-   const bulge=G*9e9*r/Math.pow(r+.65,2);
-   const bh=G*4e6/r;
-   const halo=frac*haloNorm*nfw(r/rs)/r;
-   return Math.sqrt(disc+bulge+bh+halo);
- };
- if(f>.01){
-   glow(ctx,x,y,R*1.25,'rgba(90,104,206,.22)',f);
-   ctx.strokeStyle=`rgba(125,153,227,${.18*f})`;ctx.beginPath();ctx.ellipse(x,y,R*1.04,R*.84,0,0,TAU);ctx.stroke();
- }
- glow(ctx,x,y,R*.30,'rgba(255,208,150,.72)');
- // The slowly rotating spiral pattern is independent of the halo slider.
- // It is a schematic density-wave background, not material arms winding
- // with the circular test-particle trajectories.
- const pattern=t*.12;
- for(let arm=0;arm<4;arm++){
-   ctx.beginPath();
-   for(let j=0;j<=100;j++){
-     let r=.09+.88*j/100,p=arm*TAU/4+3.7*Math.log(r+.11)+pattern;
-     const X=x+R*r*Math.cos(p),Y=y+R*r*q*Math.sin(p);
-     j?ctx.lineTo(X,Y):ctx.moveTo(X,Y);
-   }
-   ctx.strokeStyle='rgba(100,139,215,.095)';ctx.lineWidth=Math.max(2,h*.045);ctx.stroke();
-   ctx.strokeStyle='rgba(160,192,248,.13)';ctx.lineWidth=Math.max(1,h*.017);ctx.stroke();
- }
- // Integrate orbital phases, so changing the slider changes velocities,
- // not the current positions of the tracers.
- if(!gal.orbits||gal.orbits.length!==disk.length||t<gal.lastTime){
-   gal.orbits=disk.map(([r,p,b,s],i)=>(p+i*2.399963229728653)%TAU);
-   gal.lastTime=t;
- }
- const dt=Math.max(0,Math.min(.06,t-gal.lastTime));gal.lastTime=t;
- for(let i=0;i<disk.length;i++){
-   const [r,p,b,s]=disk[i],rad=20*r;
-   const omega=.72*(8.2/rad)*(circular(rad,f)/220);
-   const a=gal.orbits[i]=(gal.orbits[i]+dt*omega)%TAU;
-   const X=x+R*r*Math.cos(a),Y=y+R*r*q*Math.sin(a);
-   // Density-wave illumination is a fixed pattern, independent of DM.
-   const phase=4*(a-3.7*Math.log(r+.11)-pattern);
-   const armLight=Math.pow(.5+.5*Math.cos(phase),3);
-   const alpha=.12+.32*s+.42*armLight;
-   ctx.fillStyle=b>.93?`rgba(255,225,187,${Math.min(.96,alpha+.14)})`:`rgba(150,181,244,${Math.min(.88,alpha)})`;
-   ctx.fillRect(X,Y,.45+b*.95,.45+b*.95);
- }
- glow(ctx,x,y,8,'#fff0cb');
+let galaxyRenderer=null;
+function gal(target,w,h,time,value){
+if(!galaxyRenderer)galaxyRenderer=(()=>{
+const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540;const ctx=canvas.getContext('2d'),W=960,H=540,TAU=Math.PI*2;
+const X=326,Y=275,R=274,q=.56;
+const G=4.30091e-6,rs=18,r0=8.2,nfw=u=>Math.log1p(u)-u/(1+u),haloNorm=155*155*r0/nfw(r0/rs);
+function parts(r){return [G*5.5e10*r*r/Math.pow(r*r+3.3*3.3,1.5)+G*9e9*r/Math.pow(r+.65,2)+G*4e6/r,haloNorm*nfw(r/rs)/r]}
+function circular(r,f){const [b,d]=parts(r);return Math.sqrt(b+f*d)}
+let seed=112;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+function glow(c,x,y,r,color,alpha=1){if(alpha<=0)return;c.save();c.globalAlpha=alpha;const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);c.restore()}
+function dot(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,TAU);c.fill()}
+const bg=document.createElement('canvas');bg.width=W;bg.height=H;const b=bg.getContext('2d');b.fillStyle='#080b18';b.fillRect(0,0,W,H);
+for(let i=0;i<1300;i++){const x=rnd()*W,y=rnd()*H,l=rnd(),s=rnd();dot(b,x,y,.25+l*l*.85,`rgba(${l>.82?'255,219,177':'183,210,255'},${.10+s*.42})`)}
+const disk=Array.from({length:4200},(_,i)=>{const r=.045+.94*Math.pow(rnd(),.9),p=(Math.floor(rnd()*4)*TAU/4+3.7*Math.log(r+.11)+(rnd()-.5)*(.45+r*.35)+i*2.399963229728653)%TAU,b=rnd(),s=rnd();const [mass,halo]=parts(20*r);return {r,p,b,s,mass,halo}});
+// A uniform acceleration of the animation clock applies to all orbits. Ratios of speeds remain physical.
+const speedScale=1.15;const omega=(r,f)=>speedScale*(8.2/r)*(circular(r,f)/220);
+const tracerColors=['#f6d79e','#a4e1ee','#e8b6fa'];
+const traces=[{r:6,a:.65,col:tracerColors[0]},{r:13,a:2.10,col:tracerColors[1]},{r:19,a:4.00,col:tracerColors[2]}].map(p=>({...p,history:[],lastSample:-1}));
+const point=(r,a)=>[X+R*r*Math.cos(a),Y+R*r*q*Math.sin(a)];
+let t=0,f=.75,previousTime=0;
+function tick(dt){t+=dt;for(const s of disk)s.p=(s.p+dt*speedScale*(8.2/(20*s.r))*Math.sqrt(s.mass+f*s.halo)/220)%TAU;for(const s of traces){s.a=(s.a+dt*omega(s.r,f))%TAU;if(t-s.lastSample>=.026){s.history.push({a:s.a,t});s.lastSample=t}while(s.history.length&&s.history[0].t<t-.72)s.history.shift()}}
+function path(c,points,col,lw=1){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.strokeStyle=col;c.lineWidth=lw;c.stroke()}
+function chart(){const left=679,right=925,top=169,bottom=388,px=r=>left+(right-left)*r/20,py=v=>bottom-(bottom-top)*v/260;
+ctx.fillStyle='rgba(8,13,28,.65)';ctx.beginPath();ctx.roundRect(645,105,302,342,8);ctx.fill();
+ctx.fillStyle='#e9eaf4';ctx.font='21px system-ui';ctx.fillText('Rotation curve',660,137);
+ctx.fillStyle='#aebcdb';ctx.font='17px system-ui';ctx.fillText('Orbital speed',660,159);
+path(ctx,[[left,top],[left,bottom],[right,bottom]],'rgba(163,180,218,.42)');
+for(const v of [100,200])path(ctx,[[left,py(v)],[right,py(v)]],'rgba(142,165,215,.09)');
+ctx.fillStyle='#aebcdb';ctx.font='16px system-ui';ctx.textAlign='right';ctx.fillText('Radius',right,bottom+22);ctx.textAlign='left';
+const samples=Array.from({length:120},(_,i)=>.15+19.85*i/119);
+ctx.setLineDash([6,5]);path(ctx,samples.map(r=>[px(r),py(circular(r,0))]),'rgba(161,168,187,.75)',2);ctx.setLineDash([]);path(ctx,samples.map(r=>[px(r),py(circular(r,f))]),'#e9d8ac',2.8);
+for(const s of traces){dot(ctx,px(s.r),py(circular(s.r,f)),4.2,s.col)}
+path(ctx,[[660,430],[682,430]],'#e9d8ac',2.8);ctx.fillStyle='#e5d4a8';ctx.font='15px system-ui';ctx.fillText('Selected halo',689,435);ctx.setLineDash([5,4]);path(ctx,[[817,430],[839,430]],'rgba(161,168,187,.75)',2);ctx.setLineDash([]);ctx.fillStyle='#aebcdb';ctx.fillText('No halo',846,435);
+}
+function draw(){ctx.drawImage(bg,0,0);if(f>.001)glow(ctx,X,Y,R*1.15,'rgba(83,107,204,.26)',f);glow(ctx,X,Y,R*.29,'rgba(255,208,150,.72)');const pattern=t*.12;
+// The density-wave pattern is not the stellar material; its speed does not depend on the halo slider.
+for(let arm=0;arm<4;arm++){const pts=[];for(let j=0;j<=100;j++){let r=.09+.88*j/100,a=arm*TAU/4+3.7*Math.log(r+.11)+pattern;pts.push(point(r,a))}path(ctx,pts,'rgba(100,139,215,.075)',24);path(ctx,pts,'rgba(160,192,248,.085)',9)}
+for(const s of disk){const [x,y]=point(s.r,s.p),phase=4*(s.p-3.7*Math.log(s.r+.11)-pattern),arm=Math.pow(.5+.5*Math.cos(phase),3),alpha=.10+.31*s.s+.28*arm;ctx.fillStyle=s.b>.93?`rgba(255,225,187,${Math.min(.94,alpha+.14)})`:`rgba(150,181,244,${Math.min(.85,alpha)})`;const size=.65+s.b*1.25;ctx.fillRect(x,y,size,size)}
+glow(ctx,X,Y,12,'#fff0cb');
+for(const s of traces){const r=s.r/20;ctx.beginPath();ctx.ellipse(X,Y,R*r,R*r*q,0,0,TAU);ctx.strokeStyle=s.col+'25';ctx.lineWidth=1;ctx.stroke();let lastPoint=null;for(const h of s.history){const p=point(r,h.a),alpha=Math.max(0,1-(t-h.t)/.72);if(lastPoint){ctx.globalAlpha=.1+.8*alpha;path(ctx,[lastPoint,p],s.col,1.2+2.4*alpha);ctx.globalAlpha=1}lastPoint=p}const [x,y]=point(r,s.a);glow(ctx,x,y,15,s.col,.55);dot(ctx,x,y,3.9,s.col);dot(ctx,x,y,1.7,'#fff9ed')}
+ctx.fillStyle='#e8e9f5';ctx.font='25px system-ui';ctx.fillText('Stellar orbits',32,43);
+chart()}
+return (target,w,h,time,value)=>{const nextF=Math.max(0,Math.min(1,value));if(nextF!==f){f=nextF;for(const s of traces){s.history=[];s.lastSample=-1}}const dt=Math.max(0,Math.min(.05,time-previousTime));previousTime=time;if(dt>0)tick(dt);draw();target.drawImage(canvas,0,0,w,h)};
+})();
+galaxyRenderer(target,w,h,time,value);
 }
 // A fixed Milky Way-like field with an oblique dusty bulge. Render once per size.
 function galBackground(ctx,w,h){sky(ctx,w,h);let rng=rnd(317);ctx.save();ctx.translate(w*.51,h*.49);ctx.rotate(-.2);for(let i=0;i<90;i++){let x=(rng()-.5)*w*1.4,y=(rng()-.5)*h*.32;glow(ctx,x,y,12+rng()*h*.38,`rgba(${i%3?'178,126,99':'103,134,203'},.035)`)}glow(ctx,0,0,h*.39,'rgba(255,199,138,.29)');for(let i=0;i<3800;i++){let x=(rng()-.5)*w*1.5,y=(rng()-.5)*h*.55;if(rng()>Math.exp(-Math.abs(y)/(h*.085)))continue;let b=rng();ctx.fillStyle=`rgba(${b>.7?'255,217,165':'186,194,237'},${.13+rng()*.55})`;ctx.fillRect(x,y,.25+b*.9,.25+b*.9)}ctx.strokeStyle='rgba(21,15,27,.48)';ctx.lineWidth=h*.036;for(let j=0;j<4;j++){ctx.beginPath();for(let i=0;i<=100;i++){let x=(i/100-.5)*w*1.5,y=(j-1.5)*h*.045+Math.sin(i*.095+j*2)*h*.034; i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}ctx.restore()}
