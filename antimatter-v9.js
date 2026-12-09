@@ -76,7 +76,6 @@ cloud(targetVeil,t);
 for(const g of clouds)if(g.z<=360)cloud(g,t);
 const vig=ctx.createRadialGradient(W*.48,H*.46,H*.24,W*.48,H*.46,W*.62);vig.addColorStop(0,'transparent');vig.addColorStop(1,'rgba(3,5,13,.55)');ctx.fillStyle=vig;ctx.fillRect(0,0,W,H);
 ctx.font='24px system-ui';ctx.fillStyle='rgba(244,237,229,.88)';ctx.fillText(t<slowStart?'Positron propagation':t<collision?'Slowing in interstellar gas':'Annihilation into gamma rays',28,38);
-if(t>cycle-.65){ctx.fillStyle=`rgba(8,11,23,${(t-cycle+.65)/.65*.9})`;ctx.fillRect(0,0,W,H)}
 }
 
 const button=c.closest('figure').querySelector('button.pause');
