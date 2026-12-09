@@ -242,7 +242,55 @@ c.setLineDash([5,4]);ring(c,x,y,horizon,'rgba(177,213,255,.72)',1.25);c.setLineD
 if(crunch>.92){let b=R*.13*Math.min(1,(crunch-.92)/.08);glow(c,x,y,b*3,'rgba(255,193,115,.24)');dot(c,x,y,Math.max(.1,b),'#02040b');ring(c,x,y,Math.max(.1,b),'rgba(247,201,135,.76)',1)}
 label(c,w,h,p<entry?'A continuous radiation overdensity':p<8.4?'Collapse after horizon entry':'Primordial black hole',p<entry?'The horizon grows relative to the perturbation':p<8.4?'Gravity overcomes radiation pressure':'A black hole formed before the first stars')
 }
-function growth(c,w,h,t){sky(c,w,h);let p=(t%13)/13,x=w*.5,y=h*.53,R=h*.40,bh=h*(.075+.035*p),rot=t*.20;glow(c,x,y,h*.40,'rgba(104,135,224,.13)',.35+p*.65);for(let [a,b,d,e] of cloud){let r=R*(.2+.8*b),ang=a*TAU+rot/(b+.32)+2.4*Math.log(b+.15);let f=Math.max(.04,Math.min(1,p*1.8-d*.65));if(f<.08)continue;dot(c,x+r*Math.cos(ang),y+r*.48*Math.sin(ang),.28+e*.8,`rgba(173,187,243,${f*.63})`)}glow(c,x,y,bh*4,'rgba(255,156,74,.28)');for(let j=0;j<11;j++)ring(c,x,y,bh*(1.5+j*.13),'rgba(255,175,88,'+(.29-j*.019)+')',1,.39);dot(c,x,y,bh,'#02030a');ring(c,x,y,bh*1.12,'rgba(255,217,154,.87)',1.3);label(c,w,h,p<.32?'A massive primordial seed':'Accretion and galactic assembly',p<.32?'Born before the first stars':'A possible origin of galactic nuclei')}
+let growthRenderer=null;
+function growth(c,w,h,t){
+if(!growthRenderer)growthRenderer=(()=>{
+
+const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540;const c=canvas.getContext('2d'),W=960,H=540,TAU=2*Math.PI,X=480,Y=292;
+const clamp=x=>Math.max(0,Math.min(1,x)),smooth=(a,b,x)=>{let q=clamp((x-a)/(b-a));return q*q*(3-2*q)},mix=(a,b,q)=>a+(b-a)*q;
+let seed=3719;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+function dot(ctx,x,y,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,Math.max(.15,r),0,TAU);ctx.fill()}
+function glow(ctx,x,y,r,col,alpha=1){if(alpha<=0)return;ctx.save();ctx.globalAlpha=alpha;let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);ctx.restore()}
+function ell(ctx,x,y,rx,ry,angle,col,lw=1,start=0,end=TAU){ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.beginPath();ctx.ellipse(x,y,rx,ry,angle,start,end);ctx.stroke()}
+const bg=document.createElement('canvas');bg.width=W;bg.height=H;const b=bg.getContext('2d');b.fillStyle='#080b17';b.fillRect(0,0,W,H);for(let i=0;i<14;i++){let x=rnd()*W,y=rnd()*H;glow(b,x,y,90+rnd()*190,i%3===0?'rgba(97,62,111,.12)':'rgba(43,77,143,.12)',.7)}for(let i=0;i<950;i++){let x=rnd()*W,y=rnd()*H,z=rnd(),a=(.08+.38*rnd())*(.35+.65*smooth(90,310,Math.hypot(x-X,(y-Y)*1.3)));dot(b,x,y,.22+.7*z*z,`rgba(${z>.9?'255,219,178':'173,202,248'},${a})`)}
+// Unequal, gently curved streams; most bending occurs only near the compact disc.
+const streams=[{angle:-2.95,R:405,bend:.50,phase:.8},{angle:-.58,R:382,bend:.38,phase:2.7},{angle:1.42,R:350,bend:.76,phase:4.1},{angle:2.15,R:275,bend:.22,phase:1.4}];
+function project(r,a,z=0){let u=r*Math.cos(a),v=r*.70*Math.sin(a)+z,tilt=-.13;return [X+u*Math.cos(tilt)-v*Math.sin(tilt),Y+u*Math.sin(tilt)+v*Math.cos(tilt)]}
+function angle(s,u,t){return s.angle+s.bend*u+1.35*Math.pow(u,6)+.13*Math.sin(u*5.1+s.phase)*(1-u)+.025*Math.sin(t*.33+s.phase)}
+function flow(s,u,t,offset=0){let r=28+s.R*Math.pow(1-u,1.1),a=angle(s,u,t)+offset*(.26+.74*(1-u));return project(r,a,Math.sin(u*8+s.phase)*23*(1-u)+offset*42*(1-u))}
+const gas=Array.from({length:1150},()=>({s:Math.floor(rnd()*streams.length),u:rnd(),o:(rnd()-.5)*1.25,size:.35+1.65*rnd()**2,speed:.05+.065*rnd(),light:rnd()}));
+// A schematic host potential gives differential circulation, not Keplerian orbits
+// about the seed at all galactic radii. Every newly formed star has nonzero motion.
+function omega(r){return .095+.25*Math.pow(100/Math.max(100,r),1.25)}
+const pockets=[{s:0,u:.30},{s:0,u:.53},{s:1,u:.25},{s:1,u:.49},{s:2,u:.22},{s:2,u:.47},{s:3,u:.30}].map((p,i)=>{let s=streams[p.s],r=28+s.R*Math.pow(1-p.u,1.1),a=angle(s,p.u,0);return {r,a,birth:6.6+i*.48,z:(rnd()-.5)*32}});
+const newborn=Array.from({length:310},()=>{let p=pockets[Math.floor(rnd()*pockets.length)],r=Math.max(111,p.r+(rnd()-.5)*100),a=p.a+(rnd()-.5)*.43,birth=p.birth+rnd()*4.5;return {r,a,birth,z:p.z+(rnd()-.5)*35,sz:.55+1.6*rnd()**2,warm:rnd()>.8,phase:rnd()*TAU,omega:omega(r)*(.85+.3*rnd())}});
+function orbit(r,a,z,rate,t,phase){let dt=Math.max(0,t-5.4),rr=r*(1+.045*Math.sin(phase+.7*rate*dt));return project(rr,a+rate*dt,z+6*Math.sin(phase+rate*dt))}
+const diskDust=Array.from({length:420},()=>({r:22+76*rnd()**1.8,a:rnd()*TAU,sz:.4+.95*rnd(),z:(rnd()-.5)*4}));
+function draw(t){let inf=smooth(1.6,5.8,t),disc=smooth(2.4,7.6,t),stellar=smooth(7.3,14.5,t);c.drawImage(bg,0,0);
+// The broad gas reservoir is distinct from the compact accretion flow.
+glow(c,X,Y,265,'rgba(78,105,185,.16)',.32+.68*inf);glow(c,X,Y,150,'rgba(142,107,175,.14)',inf);
+for(let k=0;k<streams.length;k++){let s=streams[k];if(inf<=0)continue;for(let j=0;j<9;j++){let off=(j-4)*.105;c.beginPath();for(let n=0;n<=90;n++){let u=n/90,[x,y]=flow(s,u,t,off);n?c.lineTo(x,y):c.moveTo(x,y)}c.lineCap='round';c.strokeStyle=`rgba(${j%2?'110,143,218':'136,112,190'},${inf*(.008+.017*(1-Math.abs(j-4)/5))})`;c.lineWidth=13+9*(1-Math.abs(j-4)/5);c.stroke()}for(let j=0;j<14;j++){let u=.07+j*.064,[x,y]=flow(s,u,t);glow(c,x,y,(47-22*u)*(1+.20*Math.sin(j*2.4+s.phase)),'rgba(101,135,202,.09)',inf)}}
+// Diffuse, irregular clouds separate the host from the neat compact disc.
+for(const p of pockets){let [x,y]=orbit(p.r,p.a,p.z,omega(p.r),t,p.a),f=inf*(.38+.62*smooth(p.birth-3,p.birth,t));glow(c,x,y,65,'rgba(98,124,209,.18)',f);glow(c,x+18,y-8,39,'rgba(146,109,181,.17)',f)}
+for(const g of gas){let u=(g.u+t*g.speed)%1,fade=smooth(0,.12,u)*(1-smooth(.9,1,u)),[x,y]=flow(streams[g.s],u,t,g.o),warm=smooth(.65,1,u),a=inf*fade*(.12+.46*g.light),col=`rgba(${Math.round(mix(133,255,warm))},${Math.round(mix(178,185,warm))},${Math.round(mix(244,115,warm))},${a})`;if(a<.015)continue;if(g.light>.79){let [px,py]=flow(streams[g.s],Math.max(0,u-.017),t,g.o);c.strokeStyle=col;c.lineWidth=g.size*.7;c.beginPath();c.moveTo(px,py);c.lineTo(x,y);c.stroke()}dot(c,x,y,g.size,col)}
+// Condensation and star birth happen in the extended gas, not inside the accretion disc.
+for(const p of pockets){let f=smooth(p.birth-2,p.birth+1,t);if(f<=0)continue;let [x,y]=orbit(p.r,p.a,p.z,omega(p.r),t,p.a);glow(c,x,y,48,'rgba(128,153,230,.22)',f);glow(c,x+12,y-4,22,'rgba(192,148,205,.16)',f)}
+for(const s of newborn){let f=smooth(s.birth,s.birth+.9,t);if(f<=0)continue;let [x,y]=orbit(s.r,s.a,s.z,s.omega,t,s.phase),a=f*(.90+.10*Math.sin(t*.9+s.phase)),color=s.warm?'255,213,157':'198,223,255';if(s.sz>1.5)glow(c,x,y,s.sz*5,`rgba(${color},.35)`,a);dot(c,x,y,s.sz*(.8+.2*f),`rgba(${color},${a})`)}
+// The massive seed is visible throughout; the small hot disc brightens during accretion.
+let bh=15+3*disc;glow(c,X,Y,112,'rgba(255,139,63,.23)',.12+.88*disc);glow(c,X,Y,58,'rgba(255,188,111,.34)',.24+.76*disc);
+for(let i=0;i<29;i++){let r=23+i*2.65,a=(.04+.23*Math.exp(-i/9))*(.16+.84*disc);ell(c,X,Y,r,r*.39,-.13,`rgba(255,${Math.round(200-i*2.4)},${Math.round(128-i*1.5)},${a})`,1.6)}
+for(const d of diskDust){let a=d.a+t*(.9+17/d.r),u=d.r*Math.cos(a),v=.39*d.r*Math.sin(a)+d.z,x=X+u*Math.cos(-.13)-v*Math.sin(-.13),y=Y+u*Math.sin(-.13)+v*Math.cos(-.13);dot(c,x,y,d.sz,`rgba(255,${Math.round(180+40*(1-d.r/100))},105,${disc*.48})`)}
+ell(c,X,Y,bh*1.2,bh*1.16,0,'rgba(255,188,100,.68)',2.8);dot(c,X,Y,bh,'#02030a');ell(c,X,Y,bh*1.07,bh*1.07,0,'rgba(255,221,158,.92)',1.5);
+// A foreground portion of the disc crosses just below the silhouette.
+for(let i=0;i<6;i++){let r=bh*1.55+i*3;ell(c,X,Y,r,r*.42,-.13,`rgba(255,201,130,${(.19-i*.022)*disc})`,1.8,.12,Math.PI-.12)}
+let title=t<2.2?'A massive primordial seed':t<7.4?'Gas inflow and accretion':t<14.5?'The first stellar populations':'An emerging host galaxy';let sub=t<2.2?'A black hole formed before the first stars':t<7.4?'Gas loses angular momentum and feeds the central disc':t<14.5?'Stars form in dense clouds and join the circulation':'A young, irregular stellar system surrounds the nucleus';
+c.fillStyle='#e8e9f5';c.font='27px system-ui';c.fillText(title,30,43);c.fillStyle='#aebcdb';c.font='18px system-ui';c.fillText(sub,30,72);
+}
+
+return (target,width,height,time)=>{draw(time%22);target.drawImage(canvas,0,0,width,height)};
+})();
+growthRenderer(c,w,h,t);
+}
 function induced(c,w,h,t){
 sky(c,w,h);let p=t%13;let mx=w*.23,my=h*.55;
 for(let j=0;j<14;j++){let a=j*2.399,rr=h*(.05+.025*j),X=mx+rr*Math.cos(a),Y=my+rr*Math.sin(a),am=.45+.3*Math.sin(t*.7+j*.8);glow(c,X,Y,h*.16,'rgba(144,153,238,.21)',am);glow(c,X+h*.035,Y-h*.025,h*.11,'rgba(249,170,111,.16)',am)}
