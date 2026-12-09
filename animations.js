@@ -42,7 +42,7 @@ ctx.setLineDash([7,6]);path(ctx,samples.map(r=>[px(r),py(circular(r,0))]),'rgba(
 for(const s of traces)dot(ctx,px(s.r),py(circular(s.r,f)),5,s.col);
 const lx=x+16,ly=narrow?692:431;
 path(ctx,[[lx,ly],[lx+25,ly]],'#e9d8ac',3);ctx.fillStyle='#e5d4a8';ctx.font='22px system-ui';ctx.fillText('Selected',lx+33,ly+7);
-const rx=narrow?x+300:x+176;ctx.setLineDash([6,4]);path(ctx,[[rx,ly],[rx+25,ly]],'rgba(161,168,187,.78)',2.5);ctx.setLineDash([]);ctx.fillStyle='#bfcbe1';ctx.fillText('No halo',rx+32,ly+7);
+const rx=narrow?x+300:lx,ry=narrow?ly:ly+25;ctx.setLineDash([6,4]);path(ctx,[[rx,ry],[rx+25,ry]],'rgba(161,168,187,.78)',2.5);ctx.setLineDash([]);ctx.fillStyle='#bfcbe1';ctx.fillText('No dark matter',rx+32,ry+7);
 }
 function layout(w,h){
 const next=h>w;
